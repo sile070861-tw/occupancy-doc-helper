@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>占用戶異動文書助手｜完整功能版</title>
+  <!-- 引入 JSZip 處理 ODS 檔案打包與解包 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <!-- 載入外部的範本檔 (包含公文文字與 ODS Base64) -->
+  <script src="template.js"></script>
+  <style>
+    :root{--ink:#18344a;--blue:#0f5b78;--teal:#128071;--bg:#f3f7f7;--paper:#fff;--line:#d8e2e4;--muted:#60737d;--warn:#9b5c10}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"Microsoft JhengHei","Noto Sans TC",sans-serif;line-height:1.6}.wrap{max-width:1440px;margin:auto;padding:28px 24px 60px}.hero{background:linear-gradient(118deg,#173b54,#0c6970);color:#fff;border-radius:18px;padding:28px 32px;display:flex;gap:24px;justify-content:space-between;align-items:center;box-shadow:0 12px 30px #173b5426}.eyebrow{font-size:13px;letter-spacing:1px;color:#b8e5df;margin:0}.hero h1{margin:3px 0 4px;font-size:28px;letter-spacing:.5px}.hero p{margin:0;color:#d7eaed;font-size:15px}.btn{border:0;cursor:pointer;border-radius:9px;padding:11px 16px;font:inherit;font-weight:700;transition:.18s}.btn.light{background:#fff;color:#145d69}.btn.primary{background:#0f6d78;color:#fff;width:100%;font-size:16px;padding:14px}.btn.primary:hover{background:#095862}.btn.ghost{background:#eff7f6;color:#0b6967;font-size:14px;padding:7px 12px;border:1px solid #cce2df}.notice{display:flex;gap:9px;margin:20px 0;background:#fff8e9;border:1px solid #f2dfb4;color:#765216;padding:10px 14px;border-radius:9px;font-size:14px}.grid{display:grid;grid-template-columns:minmax(360px,5fr) minmax(440px,7fr);gap:22px}.panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 5px 14px #2644510b}.panel-head{display:flex;justify-content:space-between;align-items:center;padding:18px 21px;border-bottom:1px solid var(--line)}.panel-head h2{font-size:18px;margin:0}.panel-body{padding:20px}.section{border-bottom:1px solid #edf1f2;padding:0 0 18px;margin-bottom:18px}.section:last-of-type{border:0}.section h3{font-size:15px;margin:0 0 13px;display:flex;align-items:center;gap:8px}.section h3:before{content:"";width:5px;height:19px;border-radius:4px;background:var(--teal)}.section.context{background:#f2f9f8;border:1px solid #d7ebe8;border-radius:10px;padding:15px}.section.context h3:before{background:#126f81}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.full{grid-column:1/-1}label{display:block;font-size:13px;font-weight:700;color:#415864;margin-bottom:5px}input,select{width:100%;border:1px solid #cbd8dc;border-radius:7px;padding:9px 10px;background:#fff;color:var(--ink);font:inherit;font-size:14px}input:focus,select:focus{outline:2px solid #a8d7d0;border-color:#40a798}.helper{font-size:12px;color:var(--muted);margin:0}.results{padding:20px;background:#f9fbfb;min-height:830px}.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}.summary div{background:#eaf5f3;border-radius:8px;padding:9px 11px;font-size:13px}.summary b{display:block;color:#42636a;font-size:12px}.document{background:#fff;border:1px solid var(--line);border-radius:10px;margin:16px 0;overflow:hidden}.doc-head{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;background:#f3f7f7;border-bottom:1px solid var(--line)}.doc-title{font-weight:700;font-size:15px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#159488;margin-right:7px}.dot.blue{background:#2476a3}.dot.orange{background:#f39c12}.doc{width:100%;min-height:360px;border:0;padding:18px 20px;resize:vertical;color:#263d48;font:14px/1.85 "Microsoft JhengHei",sans-serif;white-space:pre-wrap}.hidden{display:none}.empty{text-align:center;color:#70818a;padding:170px 20px}.empty .icon{font-size:54px;opacity:.35}.status{font-size:13px;color:#fff;background:#178174;border-radius:20px;padding:4px 10px}.references{font-size:12px;color:#5c737c;margin-top:14px;padding-top:12px;border-top:1px solid #e2e9ea}
+    .dev-tools{margin-top:40px;padding:20px;background:#2d3436;color:#dfe6e9;border-radius:10px;font-family:monospace}
+    .dev-tools h3{color:#74b9ff;margin-top:0}
+    @media(max-width:950px){.grid{grid-template-columns:1fr}.hero{align-items:flex-start;flex-direction:column}.summary{grid-template-columns:1fr}.results{min-height:auto}}
+    @media(max-width:520px){.wrap{padding:14px}.hero{padding:22px}.hero h1{font-size:22px}.form-grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <div><p class="eyebrow">PREVIEW・FORM→RULES→DOCUMENT</p><h1>臺北市被占用公用不動產文書助手</h1><p>依案件情境自動整理異動、訂約與自住優惠文字，產出供承辦人覆核的簽文及函稿草稿。</p></div>
+      <button class="btn light" id="sampleBtn">載入「富春俠→楊民生」範例</button>
+    </header>
+    <div class="notice">⚠ 此為離線預覽版。內容依已提供範例邏輯組成，正式發文前仍須由承辦人核對法規、金額、附件與權責。</div>
+    <section class="grid">
+      <form class="panel" id="caseForm">
+        <div class="panel-head"><h2>案件資料輸入</h2><span class="status">草稿模式</span></div>
+        <div class="panel-body">
+          <div class="section context"><h3>一、辦理情境與資格</h3><div class="form-grid">
+            <div><label for="scenario">辦理情境</label><select id="scenario"><option value="contract">契約異動＋新訂約</option><option value="renew">舊約未到期異動＋續訂新約</option><option value="change">按期異動（無訂約）</option><option value="inherit">死亡繼承異動（無訂約）</option></select></div>
+            <div><label for="discount">自住優惠資格</label><select id="discount"><option value="yes">符合設籍自住（6折）</option><option value="no">無自住優惠（全額計收）</option></select></div>
+            <div class="full"><label for="docNumber">本處收文日期及字號</label><input id="docNumber" placeholder="例：北市殯永字第1153004439號"></div>
+          </div></div>
+          
+          <div class="section"><h3>二、案件標的與當事人</h3><div class="form-grid">
+            <div><label for="oldUser">原使用人</label><input id="oldUser" placeholder="例：陳阿玉"></div><div><label for="newUser">新使用人</label><input id="newUser" placeholder="例：謝昌霖"></div>
+            <div class="full"><label for="address">建物門牌地址</label><input id="address" placeholder="例：大安區基隆路3段155巷150弄臨11-1號"></div>
+            <div class="full"><label for="landLot">占用市有土地地段地號</label><input id="landLot" placeholder="例：大安區辛亥段5小段138-4號"></div>
+            <div><label for="area">使用面積（平方公尺）</label><input id="area" type="number" step="0.01" placeholder="例：43.9"></div><div><label for="occupyYear">占建事實起始日</label><input id="occupyYear" placeholder="例：82年7月21日前"></div>
+          </div></div>
+          
+          <div class="section"><h3>三、結算與期程</h3><div class="form-grid">
+            <div><label for="signDate">簽辦日期</label><input id="signDate" placeholder="例：115年1月8日"></div><div><label for="effectiveDate">異動生效日／申請日</label><input id="effectiveDate" placeholder="例：115年1月7日"></div>
+            <div class="full" id="oldContractRow"><label for="oldContractDate">原租賃契約期間</label><input id="oldContractDate" placeholder="例：113年1月1日至115年12月31日"><p class="helper">訂約案件依實際奉核案例載明原契約期間；按期異動案件可留白。</p></div>
+            <div class="full"><label for="settlement">原使用人結算情形</label><input id="settlement" placeholder="例：已繳納租金至114年12月31日"></div>
+            <div class="full" id="oldPaymentPeriodRow"><label for="oldPaymentPeriod">原使用人應繳期間</label><input id="oldPaymentPeriod" placeholder="例：114年6月4日至115年6月14日（計算至異動申請前一日）"><p class="helper">按期異動函稿使用；訂約案件可留白。</p></div>
+            <div><label for="paymentStart">新使用人計費起算日</label><input id="paymentStart" placeholder="例：115年1月1日"></div><div><label for="deadline">繳款／繳件期限</label><input id="deadline" placeholder="例：115年2月5日"></div>
+            <div class="full"><label for="amount">新使用人需繳金額與說明</label><input id="amount" placeholder="例：115年度租金638元"></div>
+          </div></div>
+          
+          <div class="section" id="contractSection"><h3>四、訂約專用資料</h3><div class="form-grid"><div class="full"><label for="contractDate">新租賃契約起訖日期</label><input id="contractDate" placeholder="例：115年1月7日至119年12月31日"><p class="helper">選擇「單純無權占用異動」時，本欄位不納入文稿。</p></div></div></div>
+          
+          <div class="section" id="calculationSection"><h3>五、異動人使用補償金計算表</h3><div class="form-grid">
+            <div><label for="landValue">公告土地現值（元／平方公尺）</label><input id="landValue" type="number" min="0" step="0.01" placeholder="例：5700"></div><div><label for="annualRate">年息（％）</label><input id="annualRate" type="number" min="0" step="0.01" value="5"></div>
+            <div class="full"><p class="helper">在此設定計費區間，系統會自動算出天數（含頭尾日）。選取日期時為西元年，匯出 ODS 時會自動轉換為民國格式。</p></div>
+            <div class="full" id="billingRows"></div>
+            <div><button type="button" class="btn ghost" id="addBillingRow">＋新增計費列</button></div><div><button type="button" class="btn ghost" id="calculateBilling">更新計算預覽</button></div>
+            <div class="full" id="calculationResult"></div>
+          </div></div>
+          <button type="submit" class="btn primary">產出公文草稿</button>
+        </div>
+      </form>
+      
+      <section class="panel">
+        <div class="panel-head"><h2>產出結果</h2><span class="helper">可直接複製至文書系統再調整</span></div>
+        <div class="results" id="results">
+          <div class="empty" id="empty"><div class="icon">▤</div><p>填寫左側資料後，按下「產出公文草稿」。</p></div>
+          <div class="hidden" id="documents">
+            <div class="summary" id="summary"></div>
+            
+            <article class="document">
+              <div class="doc-head">
+                <span class="doc-title"><i class="dot orange"></i>使用補償金計算表 (套用完美版型)</span>
+                <button type="button" class="btn ghost" id="downloadOdsBtn">下載 ODS (含完整排版與公式)</button>
+              </div>
+              <div class="doc" style="min-height:auto;padding:15px;color:#60737d;font-size:13px">
+                點擊右上方按鈕，系統將以您於 template.js 內設定好的Base64 ODS範本為基礎，將本次案件的人名、期間、天數、面積等變數自動填入。下載後打開，試算表軟體會自動執行裡面的加減乘除與公式。
+              </div>
+            </article>
+
+            <article class="document">
+              <div class="doc-head">
+                <span class="doc-title"><i class="dot"></i>內部陳核簽文（草稿）</span>
+                <button type="button" class="btn ghost" data-copy="memo">複製簽文</button>
+              </div>
+              <textarea class="doc" id="memo" readonly></textarea>
+            </article>
+
+            <article class="document">
+              <div class="doc-head">
+                <span class="doc-title"><i class="dot blue"></i>對外發函（草稿）</span>
+                <button type="button" class="btn ghost" data-copy="letter">複製函稿</button>
+              </div>
+              <textarea class="doc" id="letter" readonly></textarea>
+            </article>
+            
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- 保留開發者工具供您後續轉檔 ODS 範本使用 -->
+    <div class="dev-tools">
+      <h3>🛠️ 開發者專屬：ODS 轉 Base64 產生器</h3>
+      <p style="font-size:13px">請將您設定妥當的ODS範本（內含 [NAME_1] 等變數與假數字 99901 等）上傳，系統會產生Base64程式碼供您貼入 template.js 檔案中。</p>
+      <input type="file" id="odsInput" accept=".ods" style="margin-bottom:10px; color:#000">
+      <textarea id="base64Output" style="width:100%; height:120px; font-family:monospace; font-size:12px; background:#1e272e; color:#4cd137; padding:10px; border:1px solid #576574" readonly placeholder="Base64 代碼將顯示於此..."></textarea>
+      <button class="btn ghost" style="margin-top:10px" onclick="document.getElementById('base64Output').select();document.execCommand('copy');alert('已複製！請將這串代碼貼入 template.js 檔案內的變數中')">複製這串 Base64 代碼</button>
+    </div>
+  </main>
+
+  <script>
+    const $=id=>document.getElementById(id),value=id=>$(id).value.trim()||'【待補】';
+    const scenarioLabel={contract:'契約異動＋新訂約',renew:'舊約未到期異動＋續訂新約',change:'按期異動',inherit:'死亡繼承異動'};
+    
+    // 開發者工具：ODS 轉 Base64
+    $('odsInput').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        const base64String = event.target.result.split(',')[1];
+        $('base64Output').value = base64String;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function syncSections(){
+      const s=$('scenario').value;
+      const noContract=s==='change'||s==='inherit';
+      $('contractSection').classList.toggle('hidden',noContract);
+      $('oldContractRow').classList.toggle('hidden',noContract);
+      $('oldPaymentPeriodRow').classList.toggle('hidden',!noContract);
+    }
+    $('scenario').onchange=syncSections;
+
+    // 處理公文草稿產生
+    $('caseForm').onsubmit=e=>{
+      e.preventDefault();
+      
+      // 檢查外部 template.js 是否載入成功
+      if (typeof DOC_TEMPLATES === 'undefined') {
+        alert("無法讀取公文範本！請確認 template.js 檔案與 index.html 放在同一個資料夾。");
+        return;
+      }
+      
+      const d={scenario:value('scenario'),discount:value('discount'),old:value('oldUser'),nu:value('newUser'),addr:value('address'),land:value('landLot'),area:value('area'),occ:value('occupyYear'),sign:value('signDate'),eff:value('effectiveDate'),oldContract:value('oldContractDate'),settlement:value('settlement'),oldPaymentPeriod:value('oldPaymentPeriod'),start:value('paymentStart'),amount:value('amount'),deadline:value('deadline'),contract:value('contractDate')};
+      
+      // 根據情境動態呼叫 template.js 的文字範本
+      const memo = d.scenario==='inherit' ? DOC_TEMPLATES.memo.inherit(d) : 
+                   d.scenario==='change'  ? DOC_TEMPLATES.memo.change(d)  : 
+                   DOC_TEMPLATES.memo.contract(d);
+                   
+      const letter = DOC_TEMPLATES.letter(d);
+      
+      const isContract=d.scenario==='contract'||d.scenario==='renew';
+      $('memo').value=memo;
+      $('letter').value=letter;
+      $('empty').classList.add('hidden');
+      $('documents').classList.remove('hidden');
+      $('summary').innerHTML=`<div><b>套用奉核範本</b>${scenarioLabel[d.scenario]}</div><div><b>案件類型</b>${isContract?'異動＋訂約':'使用人異動'}</div><div><b>文稿原則</b>固定段落，僅替換變數</div>`;
+    };
+
+    document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{
+      const t=$(b.dataset.copy);
+      try{await navigator.clipboard.writeText(t.value)}catch{t.select();document.execCommand('copy')}
+      const old=b.textContent;
+      b.textContent='已複製';
+      setTimeout(()=>b.textContent=old,1400)
+    });
+    
+    syncSections();
+
+    /* ========================================================
+       計算表與 ODS 範本替換邏輯 (採用原生 input type="date")
+       ======================================================== */
+    (function(){
+      const number=v=>Number(String(v||'').replace(/,/g,''))||0;
+      
+      // 日期轉換工具：將西元年 (2025-06-04) 格式化為民國年 (114/06/04) 以符合匯出要求
+      function formatROC(dateStr) {
+        if (!dateStr) return '';
+        const d = new Date(dateStr);
+        if (isNaN(d.getTime())) return dateStr;
+        const rocYear = d.getFullYear() - 1911;
+        const month = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${rocYear}/${month}/${day}`;
+      }
+
+      // 天數計算 (原生 YYYY-MM-DD 格式相減)
+      function calculateDays(startStr, endStr) {
+        if (!startStr || !endStr) return 0;
+        const d1 = new Date(startStr);
+        const d2 = new Date(endStr);
+        if (d2 >= d1) {
+          return Math.round((d2 - d1) / 86400000) + 1; // 包含頭尾
+        }
+        return 0;
+      }
+      
+      function addRow(person='', start='', end='', factor='1'){
+        const row=document.createElement('div');
+        row.className='billing-row form-grid';
+        row.style.cssText='padding:11px;background:#f4f8f8;border:1px solid #dbe6e6;border-radius:8px;margin:8px 0';
+        
+        // 核心更新：將日期輸入框改為 type="date"
+        row.innerHTML=`
+          <div><label>應繳人</label><input class="bill-person" value="${person}"></div>
+          <div><label>使用面積（㎡）</label><input class="bill-area" type="number" step="0.01" placeholder="沿用案件面積"></div>
+          <div><label>起算日</label><input class="bill-start" type="date" value="${start}"></div>
+          <div><label>截止日</label><input class="bill-end" type="date" value="${end}"></div>
+          <div><label>計費天數 (自動)</label><input class="bill-days" type="number" min="0" placeholder="0"></div>
+          <div><label>優惠係數</label><input class="bill-factor" type="number" min="0" step="0.01" value="${factor}"></div>
+          <div class="full"><button type="button" class="btn ghost bill-remove">移除此列</button></div>
+        `;
+        
+        // 綁定事件：當選取日期時，立刻自動計算天數填入
+        const inputStart = row.querySelector('.bill-start');
+        const inputEnd = row.querySelector('.bill-end');
+        const inputDays = row.querySelector('.bill-days');
+        
+        const autoCalc = () => {
+           inputDays.value = calculateDays(inputStart.value, inputEnd.value);
+        };
+        inputStart.addEventListener('change', autoCalc);
+        inputEnd.addEventListener('change', autoCalc);
+        
+        // 初始化計算一次
+        autoCalc();
+        
+        row.querySelector('.bill-remove').onclick=()=>row.remove();
+        $('billingRows').appendChild(row);
+      }
+
+      function calculate(){
+        const landValue=number($('landValue').value);
+        const annualRate=number($('annualRate').value)/100;
+        const defaultArea=number($('area').value);
+        const data=[...document.querySelectorAll('.billing-row')].map(row=>{
+          const person=row.querySelector('.bill-person').value.trim()||'【待補】';
+          const area=number(row.querySelector('.bill-area').value)||defaultArea;
+          const days=number(row.querySelector('.bill-days').value);
+          const factor=number(row.querySelector('.bill-factor').value)||1;
+          const amount=Math.round(area*landValue*annualRate*factor*days/365);
+          return{amount};
+        });
+        const total=data.reduce((sum,item)=>sum+item.amount,0);
+        $('calculationResult').innerHTML=`<p class="helper" style="color:#0f5b78; font-weight:bold;">即時試算總計金額約為：${total.toLocaleString()} 元 (精確四捨五入與排版請下載 ODS 檢核)</p>`;
+      }
+
+      $('addBillingRow').onclick=()=>addRow();
+      $('calculateBilling').onclick=calculate;
+
+      $('sampleBtn').onclick=()=>{
+        // 套用範本的預設西元日期 (對應 114年與115年)
+        const strictSample={scenario:'contract',discount:'yes',docNumber:'北市殯永字第1153000296號',oldUser:'富春俠',newUser:'楊民生',address:'文山區景豐街48巷11弄臨104之1號旁無門牌',landLot:'文山區興隆段2小段235地號',area:'43.9',occupyYear:'82年7月21日前',signDate:'115年1月8日',effectiveDate:'115年6月15日',oldContractDate:'113年1月1日至115年12月31日',settlement:'已繳納使用費至114年12月31日',paymentStart:'115年6月15日',amount:'12,508元',deadline:'115年7月15日前',contractDate:'115年6月15日至119年12月31日'};
+        Object.entries(strictSample).forEach(([k,v])=>$(k).value=v);
+        syncSections();
+        
+        const people = document.querySelectorAll('.bill-person');
+        const starts = document.querySelectorAll('.bill-start');
+        const ends = document.querySelectorAll('.bill-end');
+        const factors = document.querySelectorAll('.bill-factor');
+
+        if(people.length >= 2) {
+          people[0].value = '富春俠';
+          starts[0].value = '2025-06-04'; // 114/06/04
+          ends[0].value = '2025-12-31';   // 114/12/31
+          factors[0].value = '1';
+
+          people[1].value = '楊民生';
+          starts[1].value = '2026-06-15'; // 115/06/15
+          ends[1].value = '2026-12-31';   // 115/12/31
+          factors[1].value = '1';
+          
+          // 手動觸發一次計算事件更新天數欄位
+          starts[0].dispatchEvent(new Event('change'));
+          starts[1].dispatchEvent(new Event('change'));
+        }
+        
+        $('landValue').value = '5700';
+        $('annualRate').value = '5';
+        $('calculateBilling').click();
+        $('caseForm').dispatchEvent(new Event('submit',{cancelable:true}));
+      };
+
+      // Base64 ODS 替換與下載
+      async function downloadODS() {
+        if (typeof TEMPLATE_BASE64 === 'undefined' || !TEMPLATE_BASE64) {
+          alert("請先完成下方「開發者專屬工具」步驟，將產生的 Base64 字串貼入 template.js 檔案中！\n\n(並確認 template.js 與本檔案在同一個資料夾下)");
+          return;
+        }
+
+        try {
+          const zip = await JSZip.loadAsync(TEMPLATE_BASE64, {base64: true});
+          let content = await zip.file("content.xml").async("string");
+
+          const landValue = Number($('landValue').value) || 0;
+          const defaultArea = Number($('area').value) || 0;
+          
+          const rows = [...document.querySelectorAll('.billing-row')];
+          
+          // 取得並將西元日期轉換回民國格式 (供 ODS 文件顯示)
+          const person1 = rows[0] ? rows[0].querySelector('.bill-person').value.trim() : "";
+          const p1_start_roc = rows[0] ? formatROC(rows[0].querySelector('.bill-start').value) : "";
+          const p1_end_roc = rows[0] ? formatROC(rows[0].querySelector('.bill-end').value) : "";
+          const p1_days = rows[0] ? (Number(rows[0].querySelector('.bill-days').value) || 0) : 0;
+          const p1_area = rows[0] ? (Number(rows[0].querySelector('.bill-area').value) || defaultArea) : defaultArea;
+
+          const person2 = rows[1] ? rows[1].querySelector('.bill-person').value.trim() : "";
+          const p2_start_roc = rows[1] ? formatROC(rows[1].querySelector('.bill-start').value) : "";
+          const p2_end_roc = rows[1] ? formatROC(rows[1].querySelector('.bill-end').value) : "";
+          const p2_days = rows[1] ? (Number(rows[1].querySelector('.bill-days').value) || 0) : 0;
+          const p2_area = rows[1] ? (Number(rows[1].querySelector('.bill-area').value) || defaultArea) : defaultArea;
+
+          // 替換文字變數 (組合成 114/06/04-114/12/31)
+          content = content.replace(/\[NAME_1\]/g, person1);
+          const period1 = p1_start_roc && p1_end_roc ? `${p1_start_roc}-${p1_end_roc}` : "";
+          content = content.replace(/\[PERIOD_1\]/g, period1);
+          
+          content = content.replace(/\[NAME_2\]/g, person2);
+          const period2 = p2_start_roc && p2_end_roc ? `${p2_start_roc}-${p2_end_roc}` : "";
+          content = content.replace(/\[PERIOD_2\]/g, period2);
+
+          // 替換假數字變數 (保留公式特性)
+          content = content.replace(/99901/g, p1_days);
+          content = content.replace(/99902/g, p1_area);
+          content = content.replace(/99903/g, landValue);
+
+          content = content.replace(/99911/g, p2_days);
+          content = content.replace(/99912/g, p2_area);
+          content = content.replace(/99913/g, landValue);
+
+          zip.file("content.xml", content);
+          const blob = await zip.generateAsync({ type: "blob", mimeType: "application/vnd.oasis.opendocument.spreadsheet" });
+          
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "使用補償金計算表_自動產出.ods";
+          a.click();
+          URL.revokeObjectURL(url);
+        } catch (err) {
+          alert("檔案產出失敗，請確認您的 Base64 格式是否正確。\n錯誤訊息：" + err.message);
+        }
+      }
+      
+      if($('downloadOdsBtn')) $('downloadOdsBtn').onclick = downloadODS;
+
+      // 初始化顯示2列供填寫 (不預填日期，由使用者自行選取)
+      addRow('原使用人');
+      addRow('新使用人');
+    })();
+  </script>
+</body>
+</html>
